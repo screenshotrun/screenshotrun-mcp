@@ -506,20 +506,20 @@ export function registerTools(server: McpServer): void {
   // --- analyze_page ---
   server.tool(
     "analyze_page",
-    "Analyze any webpage and get structured data about its content: headings, interactive elements (buttons, links, inputs), forms, images, and navigation links. Each element includes its bounding rectangle [x, y, width, height] for visual mapping. Optionally capture a screenshot alongside the analysis. Pro feature with 20 free trial runs per month.",
+    "Analyze any webpage and get structured data about its content: headings, interactive elements (buttons, links, inputs), forms with their fields, images, navigation links, and scripts. On request it also detects technologies and low color contrast. Each element includes its bounding rectangle [x, y, width, height] for visual mapping. Optionally capture a screenshot alongside the analysis. Pro feature with 20 free trial runs per month.",
     {
       url: z
         .string()
         .url()
         .describe("URL of the page to analyze (must start with http:// or https://)"),
       include: z
-        .array(z.enum(["headings", "interactive", "forms", "images", "text", "navigation"]))
+        .array(z.enum(["headings", "interactive", "forms", "images", "text", "navigation", "scripts", "technologies", "contrast"]))
         .optional()
-        .describe("Which element categories to return. Empty array or omit for all categories"),
+        .describe("Which categories to return. Empty array or omit for all except technologies and contrast, which must be asked for by name"),
       visible_only: z
         .boolean()
         .default(true)
-        .describe("Only return elements visible in the viewport"),
+        .describe("Leave out elements hidden with CSS"),
       scope: z
         .string()
         .max(500)
@@ -699,6 +699,9 @@ export function registerTools(server: McpServer): void {
           lines.push(`\nForms (${data.forms.length}):`);
           for (const f of data.forms) {
             lines.push(`  ${f.method ?? "GET"} ${f.action ?? "(same page)"} — ${f.fields ?? 0} fields [${f.rect.join(", ")}]`);
+            for (const i of f.inputs ?? []) {
+              lines.push(`    ${i.name || "(no name)"}: ${i.type}${i.label ? ` "${i.label}"` : ""}${i.required ? " required" : ""}`);
+            }
           }
         }
 
@@ -711,9 +714,24 @@ export function registerTools(server: McpServer): void {
         }
 
         if (data.navigation?.length) {
-          lines.push(`\nNavigation Links (${data.navigation.length}):`);
+          lines.push(`\nNavigation Menus (${data.navigation.length}):`);
           for (const nav of data.navigation) {
-            lines.push(`  ${nav.text ?? ""} → ${nav.href ?? ""} [${nav.rect.join(", ")}]`);
+            lines.push(`  ${nav.label || "(no label)"} — ${nav.links ?? 0} links [${nav.rect.join(", ")}]`);
+            for (const item of nav.items ?? []) lines.push(`    ${item.text} → ${item.href}`);
+          }
+        }
+
+        if (data.technologies) {
+          lines.push(`\nTechnologies (${data.technologies.length}):`);
+          for (const t of data.technologies) {
+            lines.push(`  ${t.name}${t.version ? ` ${t.version}` : ""} — ${t.category}`);
+          }
+        }
+
+        if (data.contrast) {
+          lines.push(`\nLow contrast text (${data.contrast.length}):`);
+          for (const c of data.contrast) {
+            lines.push(`  ${c.status}: "${c.text}" ${c.ratio ?? "?"} of ${c.required ?? "?"} [${c.rect.join(", ")}]`);
           }
         }
 

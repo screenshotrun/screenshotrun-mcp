@@ -345,13 +345,16 @@ export interface AnalyzeResult {
     left?: number;
     tokens?: number;
     bytes?: number;
+    analyzed_at?: string;
   };
   result: {
     url?: string;
     page?: {
       title?: string;
-      description?: string;
-      language?: string;
+      description?: string | null;
+      canonical?: string | null;
+      language?: string | null;
+      generator?: string | null;
       viewport?: { width: number; height: number };
     };
     headings?: Array<{ level: number; text: string; rect: number[] }>;
@@ -367,6 +370,13 @@ export interface AnalyzeResult {
       action?: string;
       method?: string;
       fields?: number;
+      inputs?: Array<{
+        name: string;
+        type: string;
+        label?: string | null;
+        required?: boolean;
+        visible?: boolean;
+      }>;
       rect: number[];
     }>;
     images?: Array<{
@@ -376,7 +386,24 @@ export interface AnalyzeResult {
       height?: number;
       rect: number[];
     }>;
-    navigation?: Array<{ text?: string; href?: string; rect: number[] }>;
+    navigation?: Array<{
+      label?: string;
+      links?: number;
+      items?: Array<{ text: string; href: string }>;
+      rect: number[];
+    }>;
+    scripts?: Array<{ src: string | null; inline: boolean; type: string | null }>;
+    technologies?: Array<{ name: string; category: string; version: string | null }>;
+    contrast?: Array<{
+      status: "fail" | "unknown";
+      tag: string;
+      text: string;
+      color: string | null;
+      background: string | null;
+      ratio: number | null;
+      required: number | null;
+      rect: number[];
+    }>;
     stats?: Record<string, number>;
   };
 }

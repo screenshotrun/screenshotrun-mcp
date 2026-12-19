@@ -214,14 +214,14 @@ Capture a screenshot of any webpage, raw HTML, or Markdown. Returns the image as
 
 ### `analyze_page`
 
-Analyze any webpage and get structured data about its content. Returns headings, interactive elements (buttons, links, inputs), forms, images, and navigation links — each with a bounding rectangle `[x, y, width, height]` for visual mapping. Pro feature with 20 free trial runs per month.
+Analyze any webpage and get structured data about its content. Returns headings, interactive elements (buttons, links, inputs), forms with their fields, images, navigation links, and scripts — each element with a bounding rectangle `[x, y, width, height]` for visual mapping. Pro feature with 20 free trial runs per month.
 
 #### Core Parameters
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
 | `url` | string | **required** | URL to analyze (http:// or https://) |
-| `include` | string[] | all | Categories to return: `headings`, `interactive`, `forms`, `images`, `text`, `navigation` |
+| `include` | string[] | all | Categories to return: `headings`, `interactive`, `forms`, `images`, `text`, `navigation`, `scripts`, `technologies`, `contrast`. The last two are returned only when asked for by name |
 | `visible_only` | boolean | true | Only return visible elements |
 | `scope` | string | -- | CSS selector to limit analysis to a section (e.g. `main`, `#content`) |
 | `with_screenshot` | boolean | false | Capture screenshot alongside analysis (costs 1 extra request) |
