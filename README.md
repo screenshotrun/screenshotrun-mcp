@@ -23,6 +23,7 @@ Give your AI agent the ability to see any webpage. MCP server for [ScreenshotRun
 - Transparent background, clipping, and output resizing
 - Extract page metadata (title, description, OG tags, Twitter Card)
 - Analyze page structure — headings, interactive elements, forms, images, navigation with bounding rectangles
+- Read any page as markdown — main content without the menu and footer, ready for an LLM
 - Certified screenshots with SHA-256 hash
 - PDF output with custom page format and margins
 - Scroll video recording
@@ -260,6 +261,19 @@ Analyze any webpage and get structured data about its content. Returns headings,
 | `headers` | object | Custom HTTP headers |
 | `cookies` | array | Cookies to set (`{name, value, domain?}`) |
 
+### `get_markdown`
+
+Read any webpage as markdown. Returns the main content of the page (headings, lists, tables, links, images, code blocks) without the menu, site header and footer. Available within the monthly quota on Pro and higher plans, other plans get 20 free trial conversions per month. Each successful conversion costs 1 request.
+
+| Parameter | Type | Default | Description |
+|-----------|------|---------|-------------|
+| `url` | string | **required** | URL to convert (http:// or https://) |
+| `scope` | string | -- | CSS selector of the block to convert (e.g. `article`, `#content`). If nothing matches, the main content is returned |
+| `hide_selectors` | string[] | -- | Elements to remove before converting |
+| `wait_for_selector` | string | -- | Wait for element to appear |
+
+The viewport, blocking, timing and injection parameters are the same as for `analyze_page`. Full reference: [screenshotrun.com/docs/markdown](https://screenshotrun.com/docs/markdown).
+
 ### `extract_content`
 
 Extract page metadata from any URL without downloading the full image. Returns title, description, Open Graph tags, Twitter Card tags, favicon URL, and HTTP status. Useful for SEO audits, content analysis, and link previews.
@@ -289,16 +303,18 @@ No parameters required.
 - "Analyze the page structure of competitor.com — show me all headings and interactive elements"
 - "What forms and images are on this landing page?"
 - "Analyze example.com on mobile and show me the navigation links"
+- "Read this article and summarize it: example.com/blog/post"
+- "Get the pricing page of competitor.com as markdown and list the plans"
 - "Extract the OG tags and meta description from competitor.com"
 - "Check how many screenshots I have left this month"
 
 ## How It Works
 
 1. Your AI agent receives a user request involving a webpage
-2. The agent calls the appropriate tool (`take_screenshot`, `analyze_page`, or `extract_content`)
+2. The agent calls the appropriate tool (`take_screenshot`, `analyze_page`, `get_markdown`, or `extract_content`)
 3. The MCP server sends the request to the ScreenshotRun API
 4. The API renders the page in a real browser and returns the result
-5. Screenshots are returned as base64 images; analysis results are returned as structured text with element positions
+5. Screenshots are returned as base64 images; analysis results are returned as structured text with element positions; page content is returned as markdown
 
 ## Requirements
 

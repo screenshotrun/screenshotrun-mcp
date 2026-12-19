@@ -1,4 +1,5 @@
-const API_BASE = "https://api.screenshotrun.com/api/v1";
+const API_BASE =
+  process.env.SCREENSHOTRUN_API_URL ?? "https://api.screenshotrun.com/v1";
 const REQUEST_TIMEOUT = 30_000;
 const POLL_INTERVAL = 2_000;
 const MAX_POLL_ATTEMPTS = 30;
@@ -24,11 +25,12 @@ function headers(): Record<string, string> {
 
 async function request<T>(
   path: string,
-  options: RequestInit = {}
+  options: RequestInit = {},
+  timeoutMs: number = REQUEST_TIMEOUT
 ): Promise<T> {
   const url = `${API_BASE}${path}`;
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT);
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
     const res = await fetch(url, {
@@ -49,7 +51,7 @@ async function request<T>(
   } catch (err: unknown) {
     if (err instanceof DOMException && err.name === "AbortError") {
       throw new Error(
-        "Request timed out after 30 seconds. The page may be too heavy or the API is slow. Try again or use a simpler URL."
+        `Request timed out after ${timeoutMs / 1000} seconds. The page may be too heavy or the API is slow. Try again or use a simpler URL.`
       );
     }
     throw err;
@@ -387,4 +389,45 @@ export async function analyzePage(
     body: JSON.stringify(options),
   });
   return result;
+}
+
+// --- Page to Markdown ---
+
+export type MarkdownOptions = Omit<
+  AnalyzeOptions,
+  "include" | "visible_only" | "with_screenshot"
+>;
+
+export interface MarkdownResult {
+  meta: {
+    status?: number;
+    took?: number;
+    tokens?: number;
+    bytes?: number;
+    requests?: number;
+    trial?: boolean;
+    left?: number;
+  };
+  result: {
+    url: string;
+    title: string;
+    markdown: string;
+    word_count: number;
+    links: number;
+    images: number;
+    source: "scope" | "article" | "page";
+  };
+}
+
+export async function getMarkdown(
+  options: MarkdownOptions
+): Promise<MarkdownResult> {
+  // The API answers only when the page is converted. It allows the page its own
+  // load timeout and delay, plus up to 40 seconds for scrolling and conversion.
+  const seconds = (options.timeout ?? 30) + (options.delay ?? 0) + 45;
+  return request<MarkdownResult>(
+    "/markdown",
+    { method: "POST", body: JSON.stringify(options) },
+    seconds * 1000
+  );
 }

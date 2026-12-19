@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { takeScreenshot, checkUsage, analyzePage } from "./api.js";
+import { takeScreenshot, checkUsage, analyzePage, getMarkdown } from "./api.js";
 
 export function registerTools(server: McpServer): void {
   // --- take_screenshot ---
@@ -735,6 +735,177 @@ export function registerTools(server: McpServer): void {
         }
 
         return { content };
+      } catch (err: unknown) {
+        const message =
+          err instanceof Error ? err.message : "Unknown error occurred";
+        return {
+          content: [{ type: "text" as const, text: `Error: ${message}` }],
+          isError: true,
+        };
+      }
+    }
+  );
+
+  // --- get_markdown ---
+  server.tool(
+    "get_markdown",
+    "Read any webpage as markdown. Opens the page in a real browser and returns its main content (headings, lists, tables, links, images, code blocks) without the menu, site header and footer. Use it to read articles, documentation or pricing pages with far fewer tokens than raw HTML. Included in Pro and higher plans, 20 free trial conversions per month on other plans.",
+    {
+      url: z
+        .string()
+        .url()
+        .describe("URL of the page to convert (must start with http:// or https://)"),
+      scope: z
+        .string()
+        .max(500)
+        .optional()
+        .describe("CSS selector of the block to convert (e.g. 'article', '#content'). Omit to get the main content of the page"),
+      width: z
+        .number()
+        .int()
+        .min(320)
+        .max(3840)
+        .default(1280)
+        .describe("Viewport width in pixels"),
+      height: z
+        .number()
+        .int()
+        .min(200)
+        .max(2160)
+        .default(800)
+        .describe("Viewport height in pixels"),
+      device: z
+        .enum(["desktop", "mobile", "tablet"])
+        .optional()
+        .describe("Device preset (affects viewport and user agent)"),
+      dark_mode: z
+        .boolean()
+        .default(false)
+        .describe("Enable dark mode (prefers-color-scheme: dark)"),
+      block_ads: z
+        .boolean()
+        .default(false)
+        .describe("Block advertisements"),
+      block_cookies: z
+        .boolean()
+        .default(true)
+        .describe("Block cookie consent dialogs"),
+      block_chats: z
+        .boolean()
+        .default(false)
+        .describe("Block live chat widgets"),
+      delay: z
+        .number()
+        .int()
+        .min(0)
+        .max(10)
+        .default(0)
+        .describe("Delay in seconds after page load before converting"),
+      timeout: z
+        .number()
+        .int()
+        .min(5)
+        .max(60)
+        .optional()
+        .describe("Maximum time in seconds to wait for the page to load"),
+      stealth: z
+        .boolean()
+        .default(false)
+        .describe("Enable stealth mode to avoid bot detection"),
+      css: z
+        .string()
+        .max(10000)
+        .optional()
+        .describe("Custom CSS to inject before converting"),
+      js: z
+        .string()
+        .max(10000)
+        .optional()
+        .describe("Custom JavaScript to execute before converting"),
+      hide_selectors: z
+        .array(z.string().max(500))
+        .max(20)
+        .optional()
+        .describe("CSS selectors of elements to remove before converting"),
+      wait_for_selector: z
+        .string()
+        .max(500)
+        .optional()
+        .describe("Wait for this CSS selector to appear before converting"),
+      user_agent: z
+        .string()
+        .max(500)
+        .optional()
+        .describe("Custom User-Agent string"),
+      proxy: z
+        .string()
+        .max(2048)
+        .optional()
+        .describe("HTTP/SOCKS proxy URL"),
+      timezone: z
+        .string()
+        .max(100)
+        .optional()
+        .describe("Emulate timezone (e.g. 'America/New_York')"),
+      geolocation: z
+        .object({
+          latitude: z.number().min(-90).max(90),
+          longitude: z.number().min(-180).max(180),
+          accuracy: z.number().min(0).optional(),
+        })
+        .optional()
+        .describe("Emulate geolocation"),
+      headers: z
+        .record(z.string().max(2048))
+        .optional()
+        .describe("Custom HTTP headers as key-value pairs"),
+      cookies: z
+        .array(z.object({
+          name: z.string().max(255),
+          value: z.string().max(4096),
+          domain: z.string().max(255).optional(),
+        }))
+        .max(20)
+        .optional()
+        .describe("Cookies to set before page load"),
+    },
+    async (params) => {
+      try {
+        if (!/^https?:\/\//i.test(params.url)) {
+          return {
+            content: [
+              {
+                type: "text" as const,
+                text: "Error: URL must start with http:// or https://",
+              },
+            ],
+            isError: true,
+          };
+        }
+
+        const { meta, result } = await getMarkdown(params);
+
+        const info = [`Title: ${result.title}`, `URL: ${result.url}`];
+        if (meta.status && meta.status !== 200) {
+          info.push(`HTTP status: ${meta.status} (the page may be an error page)`);
+        }
+        if (params.scope && result.source !== "scope") {
+          info.push(`Nothing matched "${params.scope}", so this is the main content of the page`);
+        }
+        info.push(`Size: ${result.word_count} words, about ${meta.tokens ?? 0} tokens`);
+        if (meta.trial) {
+          info.push(`Trial conversions left this month: ${meta.left ?? 0}`);
+        }
+
+        return {
+          content: [
+            { type: "text" as const, text: info.join("\n") },
+            {
+              type: "text" as const,
+              text: result.markdown || "(no text found on the page)",
+            },
+          ],
+        };
       } catch (err: unknown) {
         const message =
           err instanceof Error ? err.message : "Unknown error occurred";
